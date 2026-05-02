@@ -1,0 +1,2635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GOPC Maintenance & Inventory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #1a73e8; --success: #28a745; --danger: #dc3545; --warning: #fbbc04; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; margin: 20px; }
+        .container { max-width: 1600px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .company-logo { position: absolute; top: 15px; right: 30px; max-width: 100px; max-height: 100px; object-fit: contain; }
+        .nav-tabs { display: flex; border-bottom: 2px solid #eee; margin-bottom: 25px; gap: 10px; }
+        .tab { padding: 12px 20px; cursor: pointer; font-weight: bold; color: #666; border-radius: 8px 8px 0 0; }
+        .tab.active { color: var(--primary); border-bottom: 3px solid var(--primary); background: #f0f7ff; }
+        .grid { display: grid; gap: 15px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; outline: none; }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(26,115,232,0.1); }
+        .lookup-card { background: #f0f7ff; border: 1px solid #c2e0ff; border-radius: 10px; padding: 20px; margin-bottom: 25px; }
+        .btn { padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; color: white; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-blue { background: var(--primary); }
+        .btn-green { background: var(--success); }
+        .btn-red { background: var(--danger); }
+        .btn-warning { background: var(--warning); }
+        .table-wrap { overflow-x: auto; margin-top: 20px; border: 1px solid #eee; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; min-width: 1400px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 0.82em; }
+        th { background: #f8f9fa; color: #5f6368; font-weight: bold; text-transform: uppercase; }
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.75em; font-weight: bold; }
+        .low-stock { background: #fee2e2; color: #dc2626; font-weight: bold; border: 1px solid #fecaca; padding: 4px; border-radius: 4px; }
+        .material-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .remove-material { background: #dc3545; color: white; border: none; border-radius: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .mttr-mtbf { background: #e0f2fe; padding: 15px; border-radius: 10px; margin-top: 20px; }
+        .mttr-mtbf h4 { color: #0369a1; margin-bottom: 10px; }
+        .mttr-value, .mtbf-value { font-weight: bold; font-size: 1.2em; }
+        .notification-message {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            transform: translateX(200%);
+            transition: transform 0.3s ease;
+        }
+        .notification-message.show {
+            transform: translateX(0);
+        }
+        .history-search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .history-search-icon {
+            position: absolute;
+            right: 10px;
+            color: #9ca3af;
+            cursor: pointer;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+        .close-btn {
+            float: right;
+            cursor: pointer;
+            font-size: 24px;
+            color: #9ca3af;
+        }
+        .close-btn:hover {
+            color: #000;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        .action-btn {
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        .edit-btn { background: var(--primary); color: white; }
+        .delete-btn { background: var(--danger); color: white; }
+        .material-search-container {
+            position: relative;
+            width: 100%;
+        }
+        .material-search-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        .material-search-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #ccc;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+        .material-search-option {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        .material-search-option:hover {
+            background: #f0f7ff;
+        }
+        .material-search-option:last-child {
+            border-bottom: none;
+        }
+        /* Low stock notification bar */
+        .low-stock-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            transform: translateX(200%);
+            transition: transform 0.3s ease;
+            max-width: 300px;
+        }
+        .low-stock-notification.show {
+            transform: translateX(0);
+        }
+        .low-stock-notification-header {
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .low-stock-notification-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        .low-stock-list {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        .low-stock-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        .low-stock-item:last-child {
+            border-bottom: none;
+        }
+        /* Updated notification bar for inventory page */
+        .inventory-right-notification {
+            position: fixed;
+            top: 200px;
+            right: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(200%);
+            transition: transform 0.3s ease;
+            max-width: 300px;
+        }
+        .inventory-right-notification.show {
+            transform: translateX(0);
+        }
+        .inventory-right-notification-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .inventory-right-notification-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        /* Bottom right notification bar */
+        .bottom-right-notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(200%);
+            transition: transform 0.3s ease;
+            max-width: 300px;
+        }
+        .bottom-right-notification.show {
+            transform: translateY(0);
+        }
+        .bottom-right-notification-icon {
+            font-size: 24px;
+        }
+        .bottom-right-notification-content {
+            flex: 1;
+        }
+        .bottom-right-notification-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .bottom-right-notification-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        /* Asset History Search Button */
+        .asset-history-search-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .asset-history-search-btn:hover {
+            background: #155bb9;
+        }
+        /* Asset History Search Icon */
+        .asset-history-search-icon {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .asset-history-search-icon:hover {
+            background: #155bb9;
+        }
+        /* Notification Badge */
+        .notification-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        /* Asset History Search Box */
+        .asset-history-search-box {
+            position: relative;
+            margin-bottom: 15px;
+        }
+        .asset-history-search-input {
+            width: 100%;
+            padding: 10px 40px 10px 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        .asset-history-search-icon-right {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+            cursor: pointer;
+        }
+        /* Notification Indicator Styles */
+        .notification-indicator {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            background: #ff4d4d;
+            color: white;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            box-shadow: 0 0 3px rgba(0,0,0,0.3);
+        }
+        .notification-indicator.pending {
+            background: #ff9900;
+        }
+        .notification-indicator.due {
+            background: #ff4d4d;
+        }
+        /* Notification Toggle Button */
+        .notification-toggle {
+            margin-left: 10px;
+            padding: 5px 10px;
+            background: #ffc107;
+            color: #212529;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.85em;
+        }
+        .notification-toggle:hover {
+            background: #e0a800;
+        }
+        /* Notification Popup */
+        .notification-popup {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #dc3545;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            transform: translateX(200%);
+            transition: transform 0.3s ease;
+            max-width: 300px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .notification-popup.show {
+            transform: translateX(0);
+        }
+        .notification-popup-icon {
+            font-size: 20px;
+        }
+        .notification-popup-content {
+            flex: 1;
+        }
+        .notification-popup-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .notification-popup-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+        /* Notification Bell Icon */
+        .notification-bell {
+            position: relative;
+            cursor: pointer;
+            font-size: 24px;
+            color: #333;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .notification-bell:hover {
+            color: var(--primary);
+        }
+        .notification-bell .notification-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ff4d4d;
+            color: white;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        /* Low Stock History Modal */
+        .low-stock-history-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .low-stock-history-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .low-stock-history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .low-stock-history-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .low-stock-history-table th, .low-stock-history-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .low-stock-history-table th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+        /* New styles for low stock history section */
+        .low-stock-filter-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f0f7ff;
+            border-radius: 8px;
+        }
+        .low-stock-filter-section h4 {
+            margin-bottom: 10px;
+            color: #1a73e8;
+        }
+        .low-stock-filter-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .low-stock-filter-btn {
+            padding: 8px 12px;
+            background: #e0f2fe;
+            border: 1px solid #b3e5fc;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em;
+        }
+        .low-stock-filter-btn.active {
+            background: #1a73e8;
+            color: white;
+            border-color: #1a73e8;
+        }
+        .low-stock-items-list {
+            margin-top: 20px;
+        }
+        .low-stock-items-list h5 {
+            margin-bottom: 10px;
+            color: #dc3545;
+        }
+        .low-stock-item-card {
+            background: #fff5f5;
+            border: 1px solid #fed7d7;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        /* Asset History Edit Modal */
+        .asset-history-edit-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .asset-history-edit-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .asset-history-edit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .asset-history-edit-form {
+            margin-bottom: 20px;
+        }
+        .asset-history-edit-form div {
+            margin-bottom: 15px;
+        }
+        .asset-history-edit-form label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .asset-history-edit-form input, 
+        .asset-history-edit-form select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        /* Notification panel styles */
+        .notification-panel {
+            position: fixed;
+            top: 60px;
+            right: 20px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 1000;
+            width: 300px;
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+        }
+        .notification-panel-header {
+            padding: 15px;
+            background: #f0f7ff;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .notification-panel-title {
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .notification-panel-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #999;
+        }
+        .notification-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+        .notification-item:last-child {
+            border-bottom: none;
+        }
+        .notification-item-pending {
+            background: #fff8e1;
+        }
+        .notification-item-overdue {
+            background: #ffebee;
+        }
+        .notification-item-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .notification-item-content {
+            font-size: 0.9em;
+            color: #666;
+        }
+        .notification-item-time {
+            font-size: 0.8em;
+            color: #999;
+            margin-top: 5px;
+        }
+        .show-notification-panel {
+            display: block !important;
+        }
+        /* Backup Sync Section */
+        .backup-section {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 25px;
+        }
+        .backup-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .sync-btn {
+            background: #10B981;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .sync-btn:hover {
+            background: #059669;
+        }
+        .auto-backup-toggle {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        .auto-backup-toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .auto-backup-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        .auto-backup-slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .auto-backup-slider {
+            background-color: #10B981;
+        }
+        input:checked + .auto-backup-slider:before {
+            transform: translateX(26px);
+        }
+        .email-container {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .email-container input {
+            flex: 1;
+        }
+        .sync-options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .sync-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        .sync-info {
+            flex: 1;
+        }
+        .sync-info h4 {
+            margin-bottom: 5px;
+            color: #1a73e8;
+        }
+        .sync-info p {
+            font-size: 0.85em;
+            color: #666;
+        }
+        .sync-action {
+            flex-shrink: 0;
+        }
+        .connect-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .connect-btn:hover {
+            background: #155bb9;
+        }
+        .backup-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        .backup-table th, .backup-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .backup-table th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+        .backup-table tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .backup-table tr:hover {
+            background-color: #e0f2fe;
+        }
+        /* Backup History Section */
+        .backup-history-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f7ff;
+            border-radius: 8px;
+        }
+        .backup-history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .backup-history-actions {
+            display: flex;
+            gap: 10px;
+        }
+        /* Email Input Column */
+        .email-column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .email-column input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        /* Icon styles */
+        .icon-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .icon-wrapper i {
+            font-size: 20px;
+        }
+        /* Backup Completion Notification */
+        .backup-completion-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #28a745;
+            color: white;
+            padding: 25px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            z-index: 1001;
+            display: none;
+            text-align: center;
+            animation: fadeInOut 4s forwards;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <img src="https://gopc.com.sa/wp-content/uploads/2024/08/GOPC-Logo.png" alt="GOPC Logo" class="company-logo">
+    <h2 class="text-2xl font-bold mb-6 text-blue-900 border-b pb-4">GOPC MAINTENANCE DATABASE</h2>
+
+    <div class="nav-tabs">
+        <div id="tab-log" class="tab active" onclick="switchTab('log')">🛠️ Maintenance Log</div>
+        <div id="tab-reg" class="tab" onclick="switchTab('register')">📋 Asset Register</div>
+        <div id="tab-inv" class="tab" onclick="switchTab('inventory')">📦 Material Inventory</div>
+        <div id="tab-backup" class="tab" onclick="switchTab('backup')">🔄 Backup & Sync</div>
+    </div>
+
+    <div id="view-log">
+        <div class="lookup-card">
+            <h4 class="font-bold mb-3 text-blue-800">Add New Maintenance Entry</h4>
+            <form id="maintenanceForm" class="bg-white p-6 rounded-xl border">
+                <div class="grid md:grid-cols-4 gap-4">
+                    <div><label class="text-xs font-bold">Asset ID</label><input type="text" id="asset_id" oninput="autoFill(this.value)" required placeholder="Enter ID..."></div>
+                    <div><label class="text-xs font-bold">Machine/Model/Serial</label><input type="text" id="machine_info" readonly class="bg-gray-100 font-bold text-blue-800"></div>
+                    <div><label class="text-xs font-bold">Service Type</label>
+                        <select id="service_type">
+                            <option value="General Service">General Service</option>
+                            <option value="Breakdown Service">Breakdown Service</option>
+                            <option value="Preventative Maintenance">Preventative Maintenance</option>
+                        </select>
+                    </div>
+                    <div><label class="text-xs font-bold">Status</label>
+                        <select id="maint_status">
+                            <option value="Completed">Completed</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid md:grid-cols-1 gap-4 mt-4">
+                    <div>
+                        <label class="text-xs font-bold">Materials Used</label>
+                        <div id="materials-container">
+                            <div class="material-row">
+                                <div class="material-search-container">
+                                    <input type="text" class="material-search-input" placeholder="Search materials..." autocomplete="off" oninput="filterMaterials(this, event)">
+                                    <div class="material-search-dropdown" id="material-dropdown"></div>
+                                </div>
+                                <input type="number" class="material-quantity" placeholder="Qty" step="any" value="0" style="width: 100px;">
+                                <button type="button" class="remove-material" onclick="removeMaterial(this)">×</button>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-blue text-xs mt-2" onclick="addMaterialRow()">+ Add Another Material</button>
+                    </div>
+                </div>
+                <div class="grid md:grid-cols-1 gap-4 mt-4">
+                    <div><label class="text-xs font-bold">Technician Remarks</label><input type="text" id="tech_remark" required></div>
+                </div>
+                <div class="grid md:grid-cols-1 gap-4 mt-4">
+                    <div><label class="text-xs font-bold">Breakdown Hours</label><input type="number" id="breakdown_hours" step="any" placeholder="Enter breakdown hours"></div>
+                </div>
+                <button type="submit" class="btn btn-green w-full mt-4 shadow-md">✅ Save Record to History</button>
+            </form>
+        </div>
+
+        <div class="mttr-mtbf">
+            <h4>📊 MTTR & MTBF Statistics</h4>
+            <div class="grid md:grid-cols-2 gap-4">
+                <div>
+                    <p>MTTR (Mean Time To Repair): <span id="mttr-value" class="mttr-value">0 hours</span></p>
+                    <p>MTBF (Mean Time Between Failures): <span id="mtbf-value" class="mtbf-value">0 hours</span></p>
+                </div>
+                <div>
+                    <p>Total Breakdowns: <span id="breakdown-count" class="mttr-value">0</span></p>
+                    <p>Average Repair Time: <span id="avg-repair-time" class="mttr-value">0 hours</span></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 border rounded-lg mb-4 flex flex-wrap gap-4 items-center">
+            <span class="font-bold text-gray-600">🔎 Search History:</span>
+            <div class="history-search-box flex-1">
+                <input type="text" id="log_search" placeholder="Search by Asset ID, Machine, or Remark..." onkeyup="filterLogs()" class="w-full">
+                <span class="history-search-icon" onclick="openAssetHistoryModal()">🔍</span>
+            </div>
+            <button onclick="exportToExcel('maintenance')" class="btn btn-blue text-xs">📥 Export History</button>
+            <!-- Clear History button is now hidden -->
+            <div style="display: none;">
+                <button onclick="clearMaintenanceHistory()" class="btn btn-red text-xs">🗑️ Clear History</button>
+                <div id="notification-indicator-clear" class="notification-indicator due" style="display: none;"></div>
+            </div>
+            <button onclick="toggleNotificationsPanel()" class="notification-toggle">🔔 Notifications</button>
+            <!-- Notification Bell with Count -->
+            <div class="notification-bell" onclick="toggleNotificationsPanel()">
+                <span>🔔</span>
+                <span class="notification-count" id="notification-count">0</span>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <h4 class="font-bold p-4 bg-gray-50 border-b text-blue-900">📜 MAINTENANCE HISTORY LOG</h4>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Asset ID</th>
+                        <th>Machine</th>
+                        <th>Model #</th>
+                        <th>Serial #</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Materials Used</th>
+                        <th>Total Qty</th>
+                        <th>Technician Remark</th>
+                        <th>Next Due</th>
+                        <th>Breakdown Hrs</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="maintenanceHistoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="view-register" style="display:none">
+        <div class="lookup-card">
+            <h4 class="font-bold mb-3 text-blue-800">Register New Asset</h4>
+            <div class="grid md:grid-cols-4 gap-4">
+                <div><label class="text-xs font-bold">Asset ID</label><input type="text" id="reg_id"></div>
+                <div><label class="text-xs font-bold">Machine Name</label><input type="text" id="reg_name"></div>
+                <div><label class="text-xs font-bold">Model Number</label><input type="text" id="reg_model"></div>
+                <div><label class="text-xs font-bold">Serial Number</label><input type="text" id="reg_serial"></div>
+                <div><label class="text-xs font-bold">Brand</label><input type="text" id="reg_brand"></div>
+                <div><label class="text-xs font-bold">Specification</label><input type="text" id="reg_spec"></div>
+                <div class="md:col-span-2"><label class="text-xs font-bold">Asset Remark</label><input type="text" id="reg_remark"></div>
+            </div>
+            <button onclick="saveAsset()" class="btn btn-green w-full mt-4">➕ Register Asset</button>
+        </div>
+
+        <div class="bg-white p-4 border rounded-lg mb-4 flex gap-4 items-center">
+            <span class="font-bold text-gray-600">🔎 Search Assets:</span>
+            <input type="text" id="reg_search" placeholder="Search by ID, Name, Model..." onkeyup="filterRegister()" class="flex-1">
+            <button onclick="exportToExcel('register')" class="btn btn-blue text-xs">📥 Export Register</button>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>ID</th><th>Machine</th><th>Model #</th><th>Serial #</th><th>Brand</th><th>Spec</th><th>Asset Remark</th><th>Action</th></tr></thead>
+                <tbody id="assetRegisterBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="view-inventory" style="display:none">
+        <div class="lookup-card">
+            <div class="flex justify-between items-center mb-4">
+                <h4 id="inv_form_title" class="font-bold text-blue-800">📦 Material Inventory Management</h4>
+                <div class="flex gap-2">
+                    <button onclick="resetInvForm()" class="btn btn-blue text-xs">Clear Form / Add New</button>
+                    <button onclick="showLowStockHistory()" class="btn btn-warning text-xs">Low Stock History</button>
+                </div>
+            </div>
+            <input type="hidden" id="edit_inv_id" value="">
+            <div class="grid md:grid-cols-4 gap-4">
+                <div><label class="text-xs font-bold">Item Name</label><input type="text" id="inv_item"></div>
+                <div><label class="text-xs font-bold">Category</label>
+                    <select id="inv_cat">
+                        <option value="General">General</option>
+                        <option value="Electrical">Electrical</option>
+                        <option value="Mechanical">Mechanical</option>
+                        <option value="IT">IT</option>
+                        <option value="Tool">Tool</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div><label class="text-xs font-bold">Specification</label><input type="text" id="inv_spec"></div>
+                <div><label class="text-xs font-bold">Units</label>
+                    <select id="inv_unit">
+                        <option value="Nos">Nos</option>
+                        <option value="Set">Set</option>
+                        <option value="M">M</option>
+                        <option value="Box">Box</option>
+                    </select>
+                </div>
+                <div><label class="text-xs font-bold">Current Quantity</label><input type="number" id="inv_qty" step="any"></div>
+                <div><label class="text-xs font-bold text-red-600">Reorder Level (Min)</label><input type="number" id="inv_reorder" step="any"></div>
+                <div class="md:col-span-4"><label class="text-xs font-bold">Remarks</label><input type="text" id="inv_remark"></div>
+            </div>
+            <button id="inv_submit_btn" onclick="saveOrUpdateInventory()" class="btn btn-green w-full mt-4 shadow-md">📦 Save Item</button>
+        </div>
+        
+        <div class="bg-white p-4 border rounded-lg mb-4 flex gap-4 items-center">
+            <span class="font-bold text-gray-600">🔎 Search Stock:</span>
+            <input type="text" id="inv_search" placeholder="Search items..." onkeyup="filterInventory()" class="flex-1">
+            <button onclick="exportToExcel('inventory')" class="btn btn-blue text-xs">📥 Export Inventory</button>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Item Name</th>
+                        <th>Specification</th>
+                        <th>Stock Qty</th>
+                        <th>Unit</th>
+                        <th>Min Level</th>
+                        <th>Status</th>
+                        <th>Remarks</th>
+                        <th>Update Stock</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="view-backup" style="display:none">
+        <div class="backup-section">
+            <h3 class="text-xl font-bold mb-4 text-blue-800">🔄 Data Backup & Sync</h3>
+            
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Data Backup</h4>
+                <p class="mb-4">Create a backup of your data to ensure it's safe and secure.</p>
+                <button id="manual-backup-btn" class="btn btn-blue mb-4">
+                    <span class="icon-wrapper">
+                        <i>💾</i>
+                        <span>Create Manual Backup</span>
+                    </span>
+                </button>
+                <p class="text-sm text-gray-600">Your data will be exported to your local device.</p>
+            </div>
+
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Data Restore</h4>
+                <p class="mb-4">Restore your data from a previously created backup file.</p>
+                <input type="file" id="backup-file-input" accept=".json" class="mb-4">
+                <button id="restore-btn" class="btn btn-green mb-4">
+                    <span class="icon-wrapper">
+                        <i>📁</i>
+                        <span>Restore from File</span>
+                    </span>
+                </button>
+                <p class="text-sm text-gray-600">Upload a previously exported backup file to restore your data.</p>
+            </div>
+
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Auto Backup Settings</h4>
+                <p class="mb-3">Enable automatic backups to keep your data always protected.</p>
+                <div class="flex items-center mb-4">
+                    <span class="mr-3">Auto Backup:</span>
+                    <label class="auto-backup-toggle">
+                        <input type="checkbox" id="auto-backup-toggle">
+                        <span class="auto-backup-slider"></span>
+                    </label>
+                </div>
+                <p class="text-sm text-gray-600">When enabled, backups will be automatically created every day at 11:59 PM.</p>
+            </div>
+
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Share Data Across Devices</h4>
+                <p class="mb-3">Sync your data across multiple devices using your email account.</p>
+                <div class="email-column mb-3">
+                    <label for="share-email" class="text-sm font-medium">Outlook Email Address:</label>
+                    <input type="email" id="share-email" placeholder="Enter your Outlook email address" value="anandunbtc59@gmail.com">
+                    <button id="connect-btn" class="btn btn-blue">🔗 Connect</button>
+                </div>
+                <p class="text-sm text-gray-600">After connecting, your data will automatically sync across all devices logged in with this account.</p>
+            </div>
+
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Send Data to Email</h4>
+                <p class="mb-4">Send your backup data to your email address using EmailJS.</p>
+                <div class="email-column mb-3">
+                    <label for="emailjs-email" class="text-sm font-medium">Email Address:</label>
+                    <input type="email" id="emailjs-email" placeholder="Enter email address for backup" value="anandunbtc59@gmail.com">
+                    <button id="send-backup-btn" class="btn btn-blue">📧 Send Backup</button>
+                </div>
+                <p class="text-sm text-gray-600">This sends your backup data to your specified email address using EmailJS.</p>
+            </div>
+
+            <div class="backup-card">
+                <h4 class="font-bold text-lg mb-3">Recent Backup Activity</h4>
+                <div id="backup-log" class="bg-gray-50 p-4 rounded">
+                    <p class="text-gray-600">No backup activity yet. Create a backup to see recent activity.</p>
+                </div>
+            </div>
+            
+            <div class="backup-history-section">
+                <div class="backup-history-header">
+                    <h4 class="font-bold text-lg">Backup History</h4>
+                    <div class="backup-history-actions">
+                        <button id="refresh-history-btn" class="btn btn-blue text-xs">🔄 Refresh</button>
+                    </div>
+                </div>
+                <table class="backup-table">
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="backup-history-body">
+                        <!-- Backup history entries will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Asset History Modal -->
+<div id="asset-history-modal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeAssetHistoryModal()">&times;</span>
+        <h3 class="text-xl font-bold mb-4 text-blue-800">Asset History</h3>
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Select Asset ID:</label>
+            <select id="asset-history-select" class="w-full p-2 border border-gray-300 rounded">
+                <option value="">-- Select Asset --</option>
+                <!-- Will be populated dynamically -->
+            </select>
+        </div>
+        <div id="asset-history-details" class="mt-4">
+            <!-- Asset details will appear here -->
+        </div>
+    </div>
+</div>
+
+<!-- Asset History Edit Modal -->
+<div id="asset-history-edit-modal" class="asset-history-edit-modal">
+    <div class="asset-history-edit-content">
+        <div class="asset-history-edit-header">
+            <h3 class="text-xl font-bold">Edit Asset History</h3>
+            <span class="close-btn" onclick="closeAssetHistoryEditModal()">&times;</span>
+        </div>
+        <div class="asset-history-edit-form">
+            <div>
+                <label for="edit-asset-id">Asset ID:</label>
+                <input type="text" id="edit-asset-id" readonly>
+            </div>
+            <div>
+                <label for="edit-machine">Machine:</label>
+                <input type="text" id="edit-machine" readonly>
+            </div>
+            <div>
+                <label for="edit-model">Model:</label>
+                <input type="text" id="edit-model" readonly>
+            </div>
+            <div>
+                <label for="edit-serial">Serial:</label>
+                <input type="text" id="edit-serial" readonly>
+            </div>
+            <div>
+                <label for="edit-service-type">Service Type:</label>
+                <select id="edit-service-type">
+                    <option value="General Service">General Service</option>
+                    <option value="Breakdown Service">Breakdown Service</option>
+                    <option value="Preventative Maintenance">Preventative Maintenance</option>
+                </select>
+            </div>
+            <div>
+                <label for="edit-status">Status:</label>
+                <select id="edit-status">
+                    <option value="Completed">Completed</option>
+                    <option value="Pending">Pending</option>
+                </select>
+            </div>
+            <div>
+                <label for="edit-tech-remark">Technician Remark:</label>
+                <input type="text" id="edit-tech-remark">
+            </div>
+            <div>
+                <label for="edit-breakdown-hours">Breakdown Hours:</label>
+                <input type="number" id="edit-breakdown-hours" step="any">
+            </div>
+            <div>
+                <button onclick="saveEditedHistory()" class="btn btn-green w-full">💾 Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Low Stock History Modal -->
+<div id="low-stock-history-modal" class="low-stock-history-modal">
+    <div class="low-stock-history-content">
+        <div class="low-stock-history-header">
+            <h3 class="text-xl font-bold">Low Stock History</h3>
+            <span class="close-btn" onclick="closeLowStockHistory()">&times;</span>
+        </div>
+        <div class="low-stock-filter-section">
+            <h4>Filter by Status</h4>
+            <div class="low-stock-filter-buttons">
+                <button class="low-stock-filter-btn active" onclick="filterLowStockHistory('all')">All Items</button>
+                <button class="low-stock-filter-btn" onclick="filterLowStockHistory('low')">Low Stock Only</button>
+                <button class="low-stock-filter-btn" onclick="filterLowStockHistory('critical')">Critical Stock</button>
+            </div>
+        </div>
+        <table class="low-stock-history-table">
+            <thead>
+                <tr>
+                    <th>Item Name</th>
+                    <th>Old Quantity</th>
+                    <th>New Quantity</th>
+                    <th>Date</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody id="low-stock-history-body">
+                <!-- History entries will be inserted here -->
+            </tbody>
+        </table>
+        <div class="low-stock-items-list mt-6">
+            <h5>Items Currently at Minimum Level</h5>
+            <div id="current-min-level-items">
+                <!-- Current items at minimum level will be shown here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Low Stock Notification Bar -->
+<div id="low-stock-notification" class="low-stock-notification">
+    <div class="low-stock-notification-header">
+        <span>Low Stock Alert</span>
+        <button class="low-stock-notification-close" onclick="closeLowStockNotification()">&times;</button>
+    </div>
+    <ul id="low-stock-list" class="low-stock-list"></ul>
+</div>
+
+<!-- Notification Popup -->
+<div id="notification-popup" class="notification-popup">
+    <div class="notification-popup-icon">🔔</div>
+    <div class="notification-popup-content">
+        <div class="notification-popup-title">Maintenance Alert</div>
+        <div id="notification-popup-message">You have pending maintenance tasks</div>
+    </div>
+    <button class="notification-popup-close" onclick="closeNotificationPopup()">&times;</button>
+</div>
+
+<!-- Notification Panel -->
+<div id="notification-panel" class="notification-panel">
+    <div class="notification-panel-header">
+        <span class="notification-panel-title">Pending Line Items</span>
+        <button class="notification-panel-close" onclick="toggleNotificationsPanel()">&times;</button>
+    </div>
+    <div id="notifications-container">
+        <!-- Notifications will be added here dynamically -->
+    </div>
+</div>
+
+<div id="notification-message" class="notification-message">
+    <span id="notification-text">Breakdown service completed for an asset! Notification cleared.</span>
+</div>
+
+<!-- Backup Completion Notification -->
+<div id="backup-completion-popup" class="backup-completion-popup">
+    <div class="text-xl font-bold mb-2">✅ Backup Complete!</div>
+    <div>All data has been successfully backed up.</div>
+</div>
+
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script type="text/javascript">
+   (function(){
+      emailjs.init({
+        publicKey: "JNfCB8cjsG0AzTx15", // Replace with your actual Public Key
+      });
+   })();
+</script>
+
+<script>
+    let assetRegister = JSON.parse(localStorage.getItem('assetRegister')) || [];
+    let maintenanceLogs = JSON.parse(localStorage.getItem('maintenanceLogs')) || [];
+    let inventory = JSON.parse(localStorage.getItem('inventory')) || [];
+    let reorderHistory = JSON.parse(localStorage.getItem('reorderHistory')) || []; // Added reorder history
+    let lowStockHistory = JSON.parse(localStorage.getItem('lowStockHistory')) || []; // Added low stock history
+    let isAuthenticated = false;
+    let editingLogIndex = null;
+    let notificationPanelVisible = false;
+    let autoBackupEnabled = false;
+    let backupHistory = JSON.parse(localStorage.getItem('backupHistory')) || [];
+    let backupTimer;
+
+    // Initialize reorder history in localStorage if needed
+    if (!localStorage.getItem('reorderHistory')) {
+        localStorage.setItem('reorderHistory', JSON.stringify([]));
+    }
+
+    // Initialize low stock history in localStorage if needed
+    if (!localStorage.getItem('lowStockHistory')) {
+        localStorage.setItem('lowStockHistory', JSON.stringify([]));
+    }
+
+    // Initialize backup history in localStorage if needed
+    if (!localStorage.getItem('backupHistory')) {
+        localStorage.setItem('backupHistory', JSON.stringify([]));
+    }
+
+    function switchTab(tab) {
+        if (tab !== 'log' && !isAuthenticated) {
+            const pass = prompt("Admin Password Required:");
+            if (pass !== "admin123") return;
+            isAuthenticated = true;
+        }
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('tab-' + tab.substring(0,3)).classList.add('active');
+        ['view-log', 'view-register', 'view-inventory', 'view-backup'].forEach(v => document.getElementById(v).style.display = 'none');
+        document.getElementById('view-' + tab).style.display = 'block';
+        
+        if(tab === 'log') { 
+            renderLogs(); 
+            populateMaterialDropdown();
+            calculateMTTRMTBF();
+            updateNotificationBadge();
+            checkForNotifications();
+        }
+        if(tab === 'register') renderRegister();
+        if(tab === 'inventory') {
+            renderInventory();
+            checkLowStockItems();
+        }
+        if(tab === 'backup') {
+            setupBackupSection();
+        }
+    }
+
+    // --- MAINTENANCE LOGIC ---
+    function autoFill(id) {
+        const asset = assetRegister.find(a => a.id.toLowerCase() === id.toLowerCase().trim());
+        const display = document.getElementById('machine_info');
+        if(asset) {
+            display.value = `${asset.name} | Mod: ${asset.model} | Ser: ${asset.serial}`;
+        } else {
+            display.value = id ? "❌ Not Registered" : "";
+        }
+    }
+
+    function addMaterialRow() {
+        const container = document.getElementById('materials-container');
+        const newRow = document.createElement('div');
+        newRow.className = 'material-row';
+        newRow.innerHTML = `
+            <div class="material-search-container">
+                <input type="text" class="material-search-input" placeholder="Search materials..." autocomplete="off" oninput="filterMaterials(this, event)">
+                <div class="material-search-dropdown" id="material-dropdown"></div>
+            </div>
+            <input type="number" class="material-quantity" placeholder="Qty" step="any" value="0" style="width: 100px;">
+            <button type="button" class="remove-material" onclick="removeMaterial(this)">×</button>
+        `;
+        container.appendChild(newRow);
+    }
+
+    function removeMaterial(button) {
+        button.parentElement.remove();
+    }
+
+    // Material search functionality
+    function filterMaterials(input, event) {
+        const dropdown = input.nextElementSibling;
+        const searchTerm = input.value.toLowerCase();
+        const container = input.closest('.material-row');
+        
+        // Show dropdown only when typing
+        if (searchTerm.length > 0) {
+            dropdown.style.display = 'block';
+            
+            // Clear previous options
+            dropdown.innerHTML = '';
+            
+            // Filter materials
+            const filteredMaterials = inventory.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) || 
+                item.cat.toLowerCase().includes(searchTerm)
+            );
+            
+            // Add options to dropdown
+            if (filteredMaterials.length > 0) {
+                filteredMaterials.forEach(item => {
+                    const option = document.createElement('div');
+                    option.className = 'material-search-option';
+                    option.textContent = `${item.name} (${item.qty} ${item.unit})`;
+                    option.onclick = () => {
+                        input.value = item.name;
+                        dropdown.style.display = 'none';
+                        // Update quantity field for this row
+                        const quantityInput = container.querySelector('.material-quantity');
+                        quantityInput.placeholder = `Max: ${item.qty}`;
+                    };
+                    dropdown.appendChild(option);
+                });
+            } else {
+                const noOption = document.createElement('div');
+                noOption.className = 'material-search-option';
+                noOption.textContent = 'No materials found';
+                noOption.style.color = '#999';
+                dropdown.appendChild(noOption);
+            }
+        } else {
+            dropdown.style.display = 'none';
+        }
+    }
+
+    document.getElementById('maintenanceForm').onsubmit = function(e) {
+        e.preventDefault();
+        const assetId = document.getElementById('asset_id').value;
+        const asset = assetRegister.find(a => a.id.toLowerCase() === assetId.toLowerCase().trim());
+        
+        if(!asset) return alert("Asset ID not found in Register!");
+
+        const materials = [];
+        const materialRows = document.querySelectorAll('.material-row');
+        let totalQty = 0;
+
+        materialRows.forEach(row => {
+            const input = row.querySelector('.material-search-input');
+            const quantityInput = row.querySelector('.material-quantity');
+            
+            if(input.value && quantityInput.value > 0) {
+                const materialName = input.value;
+                const qtyUsed = parseFloat(quantityInput.value) || 0;
+                
+                const item = inventory.find(i => i.name === materialName);
+                if(item && item.qty >= qtyUsed) {
+                    item.qty -= qtyUsed;
+                    materials.push({name: item.name, qty: qtyUsed, unit: item.unit});
+                    totalQty += qtyUsed;
+                } else {
+                    alert(`Warning: Insufficient stock for ${materialName}. Log saved but stock not deducted.`);
+                }
+            }
+        });
+
+        let nextDue = "---";
+        if(document.getElementById('service_type').value === 'Preventative Maintenance') {
+            let d = new Date(); d.setDate(d.getDate() + 90);
+            nextDue = d.toLocaleDateString();
+        }
+
+        const breakdownHours = document.getElementById('breakdown_hours').value || "0";
+        const materialUseString = materials.map(m => `${m.name} (${m.qty} ${m.unit})`).join(', ');
+        
+        const logEntry = {
+            date: new Date().toLocaleDateString(),
+            assetId: asset.id,
+            machine: asset.name,
+            model: asset.model,
+            serial: asset.serial,
+            type: document.getElementById('service_type').value,
+            status: document.getElementById('maint_status').value,
+            materials: materials,
+            materialUse: materialUseString,
+            totalQty: totalQty,
+            remark: document.getElementById('tech_remark').value,
+            due: nextDue,
+            breakdownHrs: breakdownHours
+        };
+
+        // Check if there was a previous entry for this asset with status "Pending"
+        const existingPendingIndex = maintenanceLogs.findIndex(log => 
+            log.assetId === assetId && log.status === "Pending"
+        );
+        
+        // If updating from Pending to Completed, remove notification for this asset
+        if (existingPendingIndex !== -1 && logEntry.status === "Completed") {
+            // Mark the pending notification as removed for this asset
+            maintenanceLogs[existingPendingIndex].notificationRemoved = true;
+            showNotificationMessage(`Breakdown service completed for asset ${assetId}! Notification cleared.`);
+        }
+
+        maintenanceLogs.unshift(logEntry);
+        localStorage.setItem('maintenanceLogs', JSON.stringify(maintenanceLogs));
+        
+        this.reset();
+        renderLogs();
+        populateMaterialDropdown();
+        calculateMTTRMTBF();
+        updateNotificationBadge();
+        checkLowStockItems();
+        checkForNotifications(); // Check for notifications after saving
+        alert("Maintenance History Log Updated!");
+    };
+
+    function renderLogs(data = maintenanceLogs) {
+        const body = document.getElementById('maintenanceHistoryBody');
+        body.innerHTML = data.map((l, index) => `
+            <tr class="hover:bg-gray-50">
+                <td>${l.date}</td>
+                <td class="font-bold text-blue-700">${l.assetId}</td>
+                <td>${l.machine}</td>
+                <td>${l.model}</td>
+                <td>${l.serial}</td>
+                <td><span class="badge ${l.type === 'Breakdown Service' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}">${l.type}</span></td>
+                <td class="font-bold">${l.status}</td>
+                <td>${l.materialUse}</td>
+                <td>${l.totalQty}</td>
+                <td class="italic">${l.remark}</td>
+                <td class="font-bold text-green-700">${l.due}</td>
+                <td class="font-bold">${l.breakdownHrs}</td>
+                <td class="action-buttons">
+                    <button class="action-btn edit-btn" onclick="editLog(${index})">Edit</button>
+                    <button class="action-btn delete-btn" onclick="deleteLog(${index})">Del</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function filterLogs() {
+        const q = document.getElementById('log_search').value.toLowerCase();
+        const filtered = maintenanceLogs.filter(l => 
+            l.assetId.toLowerCase().includes(q) || 
+            l.machine.toLowerCase().includes(q) || 
+            l.remark.toLowerCase().includes(q)
+        );
+        renderLogs(filtered);
+    }
+
+    // --- EDIT AND DELETE LOG FUNCTIONS ---
+    function editLog(index) {
+        const log = maintenanceLogs[index];
+        editingLogIndex = index;
+        // Populate the edit modal
+        document.getElementById('edit-asset-id').value = log.assetId;
+        document.getElementById('edit-machine').value = log.machine;
+        document.getElementById('edit-model').value = log.model;
+        document.getElementById('edit-serial').value = log.serial;
+        document.getElementById('edit-service-type').value = log.type;
+        document.getElementById('edit-status').value = log.status;
+        document.getElementById('edit-tech-remark').value = log.remark;
+        document.getElementById('edit-breakdown-hours').value = log.breakdownHrs;
+        
+        // Show the modal
+        document.getElementById('asset-history-edit-modal').style.display = 'flex';
+    }
+
+    function saveEditedHistory() {
+        if (editingLogIndex === null) return;
+        
+        const log = maintenanceLogs[editingLogIndex];
+        log.type = document.getElementById('edit-service-type').value;
+        log.status = document.getElementById('edit-status').value;
+        log.remark = document.getElementById('edit-tech-remark').value;
+        log.breakdownHrs = document.getElementById('edit-breakdown-hours').value;
+        
+        // Update the log in array
+        maintenanceLogs[editingLogIndex] = log;
+        
+        // Save to localStorage
+        localStorage.setItem('maintenanceLogs', JSON.stringify(maintenanceLogs));
+        
+        // Close modal and refresh
+        closeAssetHistoryEditModal();
+        renderLogs();
+        alert("History record updated successfully!");
+    }
+
+    function closeAssetHistoryEditModal() {
+        document.getElementById('asset-history-edit-modal').style.display = 'none';
+        editingLogIndex = null;
+    }
+
+    function deleteLog(index) {
+        if(!confirm("Delete this maintenance record?")) return;
+        maintenanceLogs.splice(index, 1);
+        localStorage.setItem('maintenanceLogs', JSON.stringify(maintenanceLogs));
+        renderLogs();
+        populateMaterialDropdown();
+        calculateMTTRMTBF();
+        updateNotificationBadge();
+        checkLowStockItems();
+        checkForNotifications(); // Check for notifications after deleting
+        alert("Record deleted successfully!");
+    }
+
+    // --- CLEAR MAINTENANCE HISTORY ---
+    function clearMaintenanceHistory() {
+        if (!confirm("Are you sure you want to clear ALL maintenance history? This action cannot be undone.")) {
+            return;
+        }
+        
+        maintenanceLogs = [];
+        localStorage.removeItem('maintenanceLogs');
+        renderLogs();
+        populateMaterialDropdown();
+        calculateMTTRMTBF();
+        updateNotificationBadge();
+        checkLowStockItems();
+        checkForNotifications(); // Check for notifications after clearing
+        alert("All maintenance history has been cleared!");
+    }
+
+    // --- ASSET REGISTER LOGIC ---
+    function saveAsset() {
+        const id = document.getElementById('reg_id').value;
+        if(!id) return alert("ID required!");
+        assetRegister.push({
+            id: id, name: document.getElementById('reg_name').value, model: document.getElementById('reg_model').value,
+            serial: document.getElementById('reg_serial').value, brand: document.getElementById('reg_brand').value,
+            spec: document.getElementById('reg_spec').value, remark: document.getElementById('reg_remark').value
+        });
+        localStorage.setItem('assetRegister', JSON.stringify(assetRegister));
+        renderRegister();
+        // Reset form fields after successful registration
+        document.getElementById('reg_id').value = '';
+        document.getElementById('reg_name').value = '';
+        document.getElementById('reg_model').value = '';
+        document.getElementById('reg_serial').value = '';
+        document.getElementById('reg_brand').value = '';
+        document.getElementById('reg_spec').value = '';
+        document.getElementById('reg_remark').value = '';
+        alert("Asset Registered Successfully!");
+    }
+
+    function renderRegister(data = assetRegister) {
+        document.getElementById('assetRegisterBody').innerHTML = data.map(a => `
+            <tr><td><b>${a.id}</b></td><td>${a.name}</td><td>${a.model}</td><td>${a.serial}</td>
+            <td>${a.brand}</td><td>${a.spec}</td><td>${a.remark}</td>
+            <td class="action-buttons">
+                <button class="action-btn edit-btn" onclick="editAsset('${a.id}')">Edit</button>
+                <button class="action-btn delete-btn" onclick="deleteAsset('${a.id}')">Del</button>
+            </td></tr>`).join('');
+    }
+
+    function filterRegister() {
+        const q = document.getElementById('reg_search').value.toLowerCase();
+        const filtered = assetRegister.filter(a => 
+            a.id.toLowerCase().includes(q) || 
+            a.name.toLowerCase().includes(q) || 
+            a.model.toLowerCase().includes(q)
+        );
+        renderRegister(filtered);
+    }
+
+    function deleteAsset(id) {
+        if(!confirm("Delete Asset?")) return;
+        assetRegister = assetRegister.filter(a => a.id !== id);
+        localStorage.setItem('assetRegister', JSON.stringify(assetRegister));
+        renderRegister();
+    }
+
+    // --- EDIT ASSET FUNCTION ---
+    function editAsset(id) {
+        const asset = assetRegister.find(a => a.id === id);
+        if (!asset) return;
+        
+        // Fill the form with asset data
+        document.getElementById('reg_id').value = asset.id;
+        document.getElementById('reg_name').value = asset.name;
+        document.getElementById('reg_model').value = asset.model;
+        document.getElementById('reg_serial').value = asset.serial;
+        document.getElementById('reg_brand').value = asset.brand;
+        document.getElementById('reg_spec').value = asset.spec;
+        document.getElementById('reg_remark').value = asset.remark;
+        
+        // Remove the asset from the list to prevent duplication
+        assetRegister = assetRegister.filter(a => a.id !== id);
+        localStorage.setItem('assetRegister', JSON.stringify(assetRegister));
+        renderRegister();
+        
+        alert("Asset loaded for editing. Please click 'Register Asset' to save changes.");
+    }
+
+    // --- MATERIAL INVENTORY LOGIC (UPDATED) ---
+    function saveOrUpdateInventory() {
+        const editId = document.getElementById('edit_inv_id').value;
+        const itemName = document.getElementById('inv_item').value;
+        if(!itemName) return alert("Item Name Required");
+
+        const itemData = {
+            id: editId ? parseInt(editId) : Date.now(),
+            name: itemName,
+            cat: document.getElementById('inv_cat').value,
+            spec: document.getElementById('inv_spec').value,
+            unit: document.getElementById('inv_unit').value,
+            qty: parseFloat(document.getElementById('inv_qty').value) || 0,
+            reorder: parseFloat(document.getElementById('inv_reorder').value) || 0,
+            remark: document.getElementById('inv_remark').value
+        };
+
+        if(editId) {
+            const index = inventory.findIndex(i => i.id === parseInt(editId));
+            inventory[index] = itemData;
+            alert("Item Updated!");
+        } else {
+            inventory.push(itemData);
+            alert("New Item Saved!");
+        }
+
+        localStorage.setItem('inventory', JSON.stringify(inventory));
+        resetInvForm();
+        renderInventory();
+        populateMaterialDropdown();
+        checkLowStockItems();
+    }
+
+    function editInventory(id) {
+        const item = inventory.find(i => i.id === id);
+        if(!item) return;
+        document.getElementById('inv_form_title').innerText = "📝 Editing: " + item.name;
+        document.getElementById('edit_inv_id').value = item.id;
+        document.getElementById('inv_item').value = item.name;
+        document.getElementById('inv_cat').value = item.cat;
+        document.getElementById('inv_spec').value = item.spec;
+        document.getElementById('inv_unit').value = item.unit;
+        document.getElementById('inv_qty').value = item.qty;
+        document.getElementById('inv_reorder').value = item.reorder;
+        document.getElementById('inv_remark').value = item.remark;
+        document.getElementById('inv_submit_btn').innerText = "💾 Update Item Details";
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function quickStockUpdate(id) {
+        const change = prompt("Enter quantity to add (e.g. 10) or subtract (e.g. -5):");
+        const val = parseFloat(change);
+        if(isNaN(val)) return;
+
+        const index = inventory.findIndex(i => i.id === id);
+        const oldQty = inventory[index].qty;
+        inventory[index].qty += val;
+        
+        // Track low stock changes
+        if (oldQty > inventory[index].reorder && inventory[index].qty <= inventory[index].reorder) {
+            const historyEntry = {
+                id: Date.now(),
+                itemName: inventory[index].name,
+                oldQty: oldQty,
+                newQty: inventory[index].qty,
+                date: new Date().toLocaleDateString(),
+                reason: val > 0 ? "Stock added" : "Stock consumed"
+            };
+            lowStockHistory.push(historyEntry);
+            localStorage.setItem('lowStockHistory', JSON.stringify(lowStockHistory));
+            checkLowStockItems();
+        }
+        
+        // Generate reorder history entry
+        const item = inventory[index];
+        const reorderEntry = {
+            id: Date.now(),
+            itemName: item.name,
+            requestedQty: Math.abs(val),
+            approvedQty: Math.abs(val),
+            requestDate: new Date().toLocaleDateString(),
+            supplier: "Internal",
+            status: "Completed",
+            remarks: val > 0 ? "Stock added manually" : "Stock reduced manually"
+        };
+        
+        reorderHistory.push(reorderEntry);
+        localStorage.setItem('reorderHistory', JSON.stringify(reorderHistory));
+        
+        localStorage.setItem('inventory', JSON.stringify(inventory));
+        renderInventory();
+        checkLowStockItems();
+    }
+
+    function resetInvForm() {
+        document.getElementById('inv_form_title').innerText = "📦 Material Inventory Management";
+        document.getElementById('edit_inv_id').value = "";
+        document.getElementById('inv_item').value = "";
+        document.getElementById('inv_spec').value = "";
+        document.getElementById('inv_qty').value = "";
+        document.getElementById('inv_reorder').value = "";
+        document.getElementById('inv_remark').value = "";
+        document.getElementById('inv_submit_btn').innerText = "📦 Save Item";
+    }
+
+    function renderInventory(data = inventory) {
+        document.getElementById('inventoryBody').innerHTML = data.map(i => {
+            const isLow = i.qty <= i.reorder;
+            return `
+            <tr>
+                <td>${i.cat}</td>
+                <td><b>${i.name}</b></td>
+                <td>${i.spec}</td>
+                <td class="${isLow ? 'low-stock' : 'font-bold'}">${i.qty}</td>
+                <td>${i.unit}</td>
+                <td>${i.reorder}</td>
+                <td>${isLow ? '⚠️ LOW' : '✅ OK'}</td>
+                <td>${i.remark}</td>
+                <td>
+                    <button onclick="quickStockUpdate(${i.id})" class="btn btn-blue py-1 px-2 text-[10px]">Add/Sub</button>
+                </td>
+                <td>
+                    <button onclick="editInventory(${i.id})" class="text-blue-600 font-bold mr-2">Edit</button>
+                    <button onclick="deleteInventory(${i.id})" class="text-red-600 font-bold">Del</button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    function deleteInventory(id) {
+        if(!confirm("Delete this item?")) return;
+        inventory = inventory.filter(i => i.id !== id);
+        localStorage.setItem('inventory', JSON.stringify(inventory));
+        renderInventory();
+        checkLowStockItems();
+    }
+
+    function filterInventory() {
+        const q = document.getElementById('inv_search').value.toLowerCase();
+        const filtered = inventory.filter(i => 
+            i.name.toLowerCase().includes(q) || 
+            i.cat.toLowerCase().includes(q) ||
+            i.spec.toLowerCase().includes(q) ||
+            i.remark.toLowerCase().includes(q)
+        );
+        renderInventory(filtered);
+    }
+
+    function populateMaterialDropdown() {
+        const selects = document.querySelectorAll('.material-select');
+        selects.forEach(select => {
+            select.innerHTML = '<option value="">-- Select Material --</option>' +
+                inventory.map(i => `<option value="${i.id}">${i.name} (${i.qty})</option>`).join('');
+        });
+    }
+
+    function calculateMTTRMTBF() {
+        // Calculate MTTR (Mean Time To Repair)
+        const breakdownLogs = maintenanceLogs.filter(log => log.type === 'Breakdown Service');
+        let totalRepairTime = 0;
+        let breakdownCount = breakdownLogs.length;
+        
+        breakdownLogs.forEach(log => {
+            const breakdownHours = parseFloat(log.breakdownHrs) || 0;
+            totalRepairTime += breakdownHours;
+        });
+        
+        const mttr = breakdownCount > 0 ? (totalRepairTime / breakdownCount).toFixed(2) : 0;
+        
+        // Calculate MTBF (Mean Time Between Failures) - Approximation
+        // For simplicity, we'll calculate it from total operational time of all assets
+        let totalOperationTime = 0;
+        // In a real app, you'd want to track actual operational time
+        // Here we're doing a simplified calculation based on days between logs
+        maintenanceLogs.forEach((log, index) => {
+            if (index < maintenanceLogs.length - 1) {
+                const today = new Date(log.date);
+                const nextDate = new Date(maintenanceLogs[index + 1].date);
+                const diffTime = Math.abs(nextDate - today);
+                const diffDays = diffTime / (1000 * 60 * 60 * 24);
+                totalOperationTime += diffDays;
+            }
+        });
+        
+        const mtbf = breakdownCount > 0 ? (totalOperationTime / breakdownCount).toFixed(2) : 0;
+        
+        // Update the UI
+        document.getElementById('mttr-value').textContent = `${mttr} hours`;
+        document.getElementById('mtbf-value').textContent = `${mtbf} days`;
+        document.getElementById('breakdown-count').textContent = breakdownCount;
+        document.getElementById('avg-repair-time').textContent = `${mttr} hours`;
+    }
+
+    function exportToExcel(type) {
+        let dataToExport = [];
+        if (type === 'maintenance') {
+            dataToExport = maintenanceLogs;
+        } else if (type === 'register') {
+            dataToExport = assetRegister;
+        } else if (type === 'inventory') {
+            dataToExport = inventory.map(({id, ...rest}) => rest);
+        }
+        
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Data");
+        XLSX.writeFile(wb, `GOPC_${type}_Report.xlsx`);
+    }
+
+    function updateNotificationBadge() {
+        const pendingCount = maintenanceLogs.filter(log => log.status === 'Pending' && !log.notificationRemoved).length;
+        const dueCount = maintenanceLogs.filter(log => log.due !== '---' && new Date(log.due) < new Date() && !log.notificationRemoved).length;
+        const totalCount = pendingCount + dueCount;
+        
+        const indicator = document.getElementById('notification-count');
+        if (totalCount > 0) {
+            indicator.textContent = totalCount;
+            indicator.style.display = 'flex';
+        } else {
+            indicator.style.display = 'none';
+        }
+        
+        // Add notification indicators to the tab
+        const tabLog = document.getElementById('tab-log');
+        const existingIndicator = tabLog.querySelector('.notification-indicator');
+        
+        // Remove existing indicators
+        if (existingIndicator) {
+            existingIndicator.remove();
+        }
+        
+        // Create new indicators
+        if (pendingCount > 0 || dueCount > 0) {
+            const indicatorDiv = document.createElement('div');
+            indicatorDiv.className = 'notification-indicator';
+            indicatorDiv.title = `PM Due: ${dueCount}, Pending: ${pendingCount}`;
+            
+            let indicatorText = '';
+            if (dueCount > 0) {
+                indicatorDiv.classList.add('due');
+                indicatorText = dueCount;
+            } else if (pendingCount > 0) {
+                indicatorDiv.classList.add('pending');
+                indicatorText = pendingCount;
+            }
+            
+            indicatorDiv.textContent = indicatorText;
+            tabLog.appendChild(indicatorDiv);
+        }
+    }
+
+    function showNotifications() {
+        const pendingEntries = maintenanceLogs.filter(log => log.status === 'Pending' && !log.notificationRemoved);
+        const dueEntries = maintenanceLogs.filter(log => log.due !== '---' && new Date(log.due) < new Date() && !log.notificationRemoved);
+        
+        let message = '';
+        if (pendingEntries.length > 0) {
+            message += `Pending PMs: ${pendingEntries.length}\n`;
+        }
+        if (dueEntries.length > 0) {
+            message += `Overdue PMs: ${dueEntries.length}\n`;
+        }
+        
+        if (message) {
+            alert(`🔔 Notifications:\n${message}`);
+        } else {
+            alert('🔔 No notifications at this time.');
+        }
+    }
+
+    function showNotificationMessage(messageText) {
+        const messageDiv = document.getElementById('notification-message');
+        const messageTextElement = document.getElementById('notification-text');
+        messageTextElement.textContent = messageText;
+        messageDiv.classList.add('show');
+        
+        setTimeout(() => {
+            messageDiv.classList.remove('show');
+        }, 5000);
+    }
+
+    // Asset History Modal Functions
+    function openAssetHistoryModal() {
+        const modal = document.getElementById('asset-history-modal');
+        const select = document.getElementById('asset-history-select');
+        
+        // Populate asset list
+        select.innerHTML = '<option value="">-- Select Asset --</option>';
+        assetRegister.forEach(asset => {
+            const option = document.createElement('option');
+            option.value = asset.id;
+            option.textContent = asset.id + ' - ' + asset.name;
+            select.appendChild(option);
+        });
+        
+        modal.style.display = 'flex';
+    }
+
+    function closeAssetHistoryModal() {
+        document.getElementById('asset-history-modal').style.display = 'none';
+    }
+
+    function getAssetHistory(assetId) {
+        const logs = maintenanceLogs.filter(log => log.assetId === assetId);
+        return logs.sort((a, b) => new Date(b.date) - new Date(a.date)); // Newest first
+    }
+
+    function displayAssetHistory(assetId) {
+        const asset = assetRegister.find(a => a.id === assetId);
+        if (!asset) {
+            document.getElementById('asset-history-details').innerHTML = '<p class="text-red-600">Asset not found!</p>';
+            return;
+        }
+
+        const logs = getAssetHistory(assetId);
+        
+        if (logs.length === 0) {
+            document.getElementById('asset-history-details').innerHTML = '<p>No maintenance history found for this asset.</p>';
+            return;
+        }
+
+        let html = `
+            <div class="mb-4 p-3 bg-blue-50 rounded-lg">
+                <h4 class="font-bold text-lg mb-2">Asset Details</h4>
+                <p><strong>ID:</strong> ${asset.id}</p>
+                <p><strong>Name:</strong> ${asset.name}</p>
+                <p><strong>Model:</strong> ${asset.model}</p>
+                <p><strong>Serial:</strong> ${asset.serial}</p>
+                <p><strong>Brand:</strong> ${asset.brand}</p>
+                <p><strong>Remark:</strong> ${asset.remark}</p>
+            </div>
+            
+            <h4 class="font-bold text-lg mb-2">Maintenance History</h4>
+            <div class="overflow-x-auto">
+                <table class="min-w-full bg-white border border-gray-200">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="py-2 px-4 border-b">Date</th>
+                            <th class="py-2 px-4 border-b">Type</th>
+                            <th class="py-2 px-4 border-b">Status</th>
+                            <th class="py-2 px-4 border-b">Materials</th>
+                            <th class="py-2 px-4 border-b">Next Due</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        logs.forEach(log => {
+            html += `
+                <tr>
+                    <td class="py-2 px-4 border-b">${log.date}</td>
+                    <td class="py-2 px-4 border-b">${log.type}</td>
+                    <td class="py-2 px-4 border-b font-bold">${log.status}</td>
+                    <td class="py-2 px-4 border-b">${log.materialUse || 'None'}</td>
+                    <td class="py-2 px-4 border-b font-bold">${log.due}</td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        
+        document.getElementById('asset-history-details').innerHTML = html;
+    }
+
+    // Event listeners for asset history
+    document.getElementById('asset-history-select').addEventListener('change', function() {
+        if (this.value) {
+            displayAssetHistory(this.value);
+        } else {
+            document.getElementById('asset-history-details').innerHTML = '';
+        }
+    });
+
+    // Close modal when clicking outside
+    window.onclick = function(event) {
+        const modal = document.getElementById('asset-history-modal');
+        if (event.target === modal) {
+            closeAssetHistoryModal();
+        }
+    }
+
+    // Low Stock Notification Functions
+    function checkLowStockItems() {
+        const lowStockItems = inventory.filter(item => item.qty <= item.reorder && item.qty > 0);
+        
+        if (lowStockItems.length > 0) {
+            showLowStockNotification(lowStockItems);
+        } else {
+            closeLowStockNotification();
+        }
+    }
+
+    function showLowStockNotification(items) {
+        const notification = document.getElementById('low-stock-notification');
+        const list = document.getElementById('low-stock-list');
+        
+        // Clear previous items
+        list.innerHTML = '';
+        
+        // Add new items
+        items.forEach(item => {
+            const listItem = document.createElement('li');
+            listItem.className = 'low-stock-item';
+            listItem.textContent = `${item.name}: ${item.qty} ${item.unit} (reorder level: ${item.reorder})`;
+            list.appendChild(listItem);
+        });
+        
+        notification.classList.add('show');
+    }
+
+    function closeLowStockNotification() {
+        const notification = document.getElementById('low-stock-notification');
+        notification.classList.remove('show');
+    }
+
+    function toggleLowStockNotification() {
+        const notification = document.getElementById('low-stock-notification');
+        notification.classList.toggle('show');
+    }
+
+    // Filter asset history by search term
+    function filterAssetHistory() {
+        const searchTerm = document.getElementById('asset-history-search').value;
+        if (searchTerm.trim() === '') {
+            renderLogs(maintenanceLogs);
+            return;
+        }
+
+        // Filter logs based on asset ID
+        const filteredLogs = maintenanceLogs.filter(log => 
+            log.assetId.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+
+        renderLogs(filteredLogs);
+    }
+
+    // Check for notifications in maintenance log
+    function checkForNotifications() {
+        // Check for pending PMs or overdue due dates
+        const pendingEntries = maintenanceLogs.filter(log => log.status === 'Pending' && !log.notificationRemoved);
+        const dueEntries = maintenanceLogs.filter(log => log.due !== '---' && new Date(log.due) < new Date() && !log.notificationRemoved);
+        
+        // If we have notifications, show popup
+        if (pendingEntries.length > 0 || dueEntries.length > 0) {
+            const popup = document.getElementById('notification-popup');
+            const messageElement = document.getElementById('notification-popup-message');
+            
+            let message = '';
+            if (pendingEntries.length > 0) {
+                message += `Pending PMs: ${pendingEntries.length}\n`;
+            }
+            if (dueEntries.length > 0) {
+                message += `Overdue PMs: ${dueEntries.length}\n`;
+            }
+            
+            messageElement.textContent = message.trim();
+            popup.classList.add('show');
+            
+            // Auto-hide after 10 seconds
+            setTimeout(() => {
+                popup.classList.remove('show');
+            }, 10000);
+        }
+    }
+
+    function closeNotificationPopup() {
+        const popup = document.getElementById('notification-popup');
+        popup.classList.remove('show');
+    }
+
+    // Low Stock History Functions
+    function showLowStockHistory() {
+        const modal = document.getElementById('low-stock-history-modal');
+        const tbody = document.getElementById('low-stock-history-body');
+        
+        // Clear previous entries
+        tbody.innerHTML = '';
+        
+        // Sort history by date (newest first)
+        const sortedHistory = [...lowStockHistory].sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        // Add entries to table
+        sortedHistory.forEach(entry => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${entry.itemName}</td>
+                <td>${entry.oldQty}</td>
+                <td>${entry.newQty}</td>
+                <td>${entry.date}</td>
+                <td>${entry.reason}</td>
+            `;
+            tbody.appendChild(row);
+        });
+        
+        // Display items currently at minimum level
+        const minLevelItemsContainer = document.getElementById('current-min-level-items');
+        const minLevelItems = inventory.filter(item => item.qty <= item.reorder && item.qty > 0);
+        
+        if (minLevelItems.length > 0) {
+            minLevelItemsContainer.innerHTML = minLevelItems.map(item => `
+                <div class="low-stock-item-card">
+                    <p><strong>${item.name}</strong></p>
+                    <p>Current: ${item.qty} ${item.unit}</p>
+                    <p>Minimum Level: ${item.reorder}</p>
+                </div>
+            `).join('');
+        } else {
+            minLevelItemsContainer.innerHTML = '<p>No items at minimum level</p>';
+        }
+        
+        modal.style.display = 'flex';
+    }
+
+    function closeLowStockHistory() {
+        document.getElementById('low-stock-history-modal').style.display = 'none';
+    }
+
+    // New function for filtering low stock history
+    function filterLowStockHistory(filterType) {
+        // Update active button state
+        document.querySelectorAll('.low-stock-filter-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+        
+        // Filter the history based on selected criteria
+        const tbody = document.getElementById('low-stock-history-body');
+        const sortedHistory = [...lowStockHistory].sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        tbody.innerHTML = '';
+        
+        let filteredHistory = [];
+        if (filterType === 'low') {
+            filteredHistory = sortedHistory.filter(entry => {
+                const item = inventory.find(i => i.name === entry.itemName);
+                return item && item.qty <= item.reorder;
+            });
+        } else if (filterType === 'critical') {
+            filteredHistory = sortedHistory.filter(entry => {
+                const item = inventory.find(i => i.name === entry.itemName);
+                return item && item.qty <= 0;
+            });
+        } else {
+            filteredHistory = sortedHistory;
+        }
+        
+        // Re-populate table with filtered results
+        filteredHistory.forEach(entry => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${entry.itemName}</td>
+                <td>${entry.oldQty}</td>
+                <td>${entry.newQty}</td>
+                <td>${entry.date}</td>
+                <td>${entry.reason}</td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // Toggle notification panel
+    function toggleNotificationsPanel() {
+        const panel = document.getElementById('notification-panel');
+        notificationPanelVisible = !notificationPanelVisible;
+        if (notificationPanelVisible) {
+            panel.classList.add('show-notification-panel');
+            loadPendingLineItems();
+        } else {
+            panel.classList.remove('show-notification-panel');
+        }
+    }
+
+    // Load pending line items into notification panel
+    function loadPendingLineItems() {
+        const container = document.getElementById('notifications-container');
+        container.innerHTML = '';
+        
+        // Get pending maintenance logs
+        const pendingLogs = maintenanceLogs.filter(log => log.status === 'Pending' && !log.notificationRemoved);
+        
+        if (pendingLogs.length === 0) {
+            const emptyItem = document.createElement('div');
+            emptyItem.className = 'notification-item';
+            emptyItem.innerHTML = '<div class="notification-item-title">No Pending Line Items</div>';
+            container.appendChild(emptyItem);
+            return;
+        }
+        
+        // Add each pending log as a notification item
+        pendingLogs.forEach(log => {
+            const item = document.createElement('div');
+            item.className = 'notification-item notification-item-pending';
+            item.innerHTML = `
+                <div class="notification-item-title">Pending Maintenance</div>
+                <div class="notification-item-content">
+                    Asset ID: ${log.assetId}<br>
+                    ${log.machine}<br>
+                    ${log.type} - ${log.remark}
+                </div>
+                <div class="notification-item-time">Added: ${log.date}</div>
+            `;
+            item.onclick = () => {
+                // Scroll to relevant log
+                const logIndex = maintenanceLogs.findIndex(l => l === log);
+                const rows = document.querySelectorAll('#maintenanceHistoryBody tr');
+                if (rows[logIndex]) {
+                    rows[logIndex].scrollIntoView({ behavior: 'smooth' });
+                }
+                toggleNotificationsPanel();
+            };
+            container.appendChild(item);
+        });
+        
+        // Add overdue items
+        const overdueLogs = maintenanceLogs.filter(log => 
+            log.due !== '---' && new Date(log.due) < new Date() && !log.notificationRemoved
+        );
+        
+        overdueLogs.forEach(log => {
+            const item = document.createElement('div');
+            item.className = 'notification-item notification-item-overdue';
+            item.innerHTML = `
+                <div class="notification-item-title">Overdue Maintenance</div>
+                <div class="notification-item-content">
+                    Asset ID: ${log.assetId}<br>
+                    ${log.machine}<br>
+                    Due Date: ${log.due}
+                </div>
+                <div class="notification-item-time">Overdue since: ${log.due}</div>
+            `;
+            item.onclick = () => {
+                // Scroll to relevant log
+                const logIndex = maintenanceLogs.findIndex(l => l === log);
+                const rows = document.querySelectorAll('#maintenanceHistoryBody tr');
+                if (rows[logIndex]) {
+                    rows[logIndex].scrollIntoView({ behavior: 'smooth' });
+                }
+                toggleNotificationsPanel();
+            };
+            container.appendChild(item);
+        });
+    }
+
+    // Backup section functions
+    function setupBackupSection() {
+        // Set up event listeners for backup buttons
+        document.getElementById('manual-backup-btn').onclick = createManualBackup;
+        document.getElementById('restore-btn').onclick = restoreFromBackup;
+        document.getElementById('connect-btn').onclick = connectEmailAccount;
+        document.getElementById('auto-backup-toggle').onchange = toggleAutoBackup;
+        document.getElementById('refresh-history-btn').onclick = loadBackupHistory;
+        document.getElementById('send-backup-btn').onclick = sendAllDataBackup;
+        
+        // Load recent backup history
+        loadBackupLog();
+        loadBackupHistory();
+        
+        // Setup automatic backup timer
+        setupAutoBackupTimer();
+    }
+
+    function setupAutoBackupTimer() {
+        // Clear existing timer
+        if (backupTimer) clearInterval(backupTimer);
+        
+        // Set up new timer for every 15 minutes
+        backupTimer = setInterval(() => {
+            if (autoBackupEnabled) {
+                createAutoBackup();
+            }
+        }, 15 * 60 * 1000); // 15 minutes in milliseconds
+    }
+
+    function createAutoBackup() {
+        try {
+            const data = {
+                assetRegister: assetRegister,
+                maintenanceLogs: maintenanceLogs,
+                inventory: inventory,
+                reorderHistory: reorderHistory,
+                lowStockHistory: lowStockHistory
+            };
+            
+            const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gopc_auto_backup_${new Date().toISOString().slice(0,10)}_${new Date().getHours().toString().padStart(2, '0')}-${new Date().getMinutes().toString().padStart(2, '0')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            // Log backup activity
+            addToBackupLog('Automatic backup created');
+            addBackupHistoryEntry('Auto Backup', 'Success');
+            
+            // Show completion notification
+            showBackupCompletionNotification();
+            
+        } catch (error) {
+            console.error('Error creating automatic backup:', error);
+            addToBackupLog('Automatic backup failed: ' + error.message);
+            addBackupHistoryEntry('Auto Backup', 'Failed');
+        }
+    }
+
+    function createManualBackup() {
+        try {
+            const data = {
+                assetRegister: assetRegister,
+                maintenanceLogs: maintenanceLogs,
+                inventory: inventory,
+                reorderHistory: reorderHistory,
+                lowStockHistory: lowStockHistory
+            };
+            
+            const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gopc_backup_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            // Log backup activity
+            addToBackupLog('Manual backup created');
+            addBackupHistoryEntry('Manual Backup', 'Success');
+            
+            // Show completion notification
+            showBackupCompletionNotification();
+            
+            alert('Backup created successfully!');
+        } catch (error) {
+            alert('Error creating backup: ' + error.message);
+        }
+    }
+
+    function showBackupCompletionNotification() {
+        const popup = document.getElementById('backup-completion-popup');
+        popup.style.display = 'block';
+        
+        // Auto-hide after 4 seconds
+        setTimeout(() => {
+            popup.style.display = 'none';
+        }, 4000);
+    }
+
+    function restoreFromBackup() {
+        const fileInput = document.getElementById('backup-file-input');
+        if (!fileInput.files.length) {
+            alert('Please select a backup file first.');
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                // Restore data from backup
+                assetRegister = data.assetRegister || [];
+                maintenanceLogs = data.maintenanceLogs || [];
+                inventory = data.inventory || [];
+                reorderHistory = data.reorderHistory || [];
+                lowStockHistory = data.lowStockHistory || [];
+                
+                // Save to localStorage
+                localStorage.setItem('assetRegister', JSON.stringify(assetRegister));
+                localStorage.setItem('maintenanceLogs', JSON.stringify(maintenanceLogs));
+                localStorage.setItem('inventory', JSON.stringify(inventory));
+                localStorage.setItem('reorderHistory', JSON.stringify(reorderHistory));
+                localStorage.setItem('lowStockHistory', JSON.stringify(lowStockHistory));
+                
+                // Reload views
+                renderLogs();
+                renderRegister();
+                renderInventory();
+                populateMaterialDropdown();
+                calculateMTTRMTBF();
+                updateNotificationBadge();
+                checkLowStockItems();
+                checkForNotifications();
+                
+                // Log restore activity
+                addToBackupLog('Data restored from backup file');
+                addBackupHistoryEntry('Restore', 'Success');
+                alert('Data restored successfully!');
+            } catch (error) {
+                alert('Error restoring backup: ' + error.message);
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function connectEmailAccount() {
+        // This grabs the email from your input field
+        let email = document.getElementById('share-email').value;
+        
+        // If the input is empty, we use your specific email as the default
+        if (!email) {
+            email = "anandunbtc59@gmail.com";
+            document.getElementById('share-email').value = email;
+        }
+        
+        // 1. Save this specific email to the browser's memory
+        localStorage.setItem('gopc_sync_email', email);
+        
+        // 2. Feedback for the user
+        alert(`Connected to email account: ${email}\n\nAutomated backups will now be sent here.`);
+        
+        // 3. Log the activity in your history table
+        addToBackupLog(`Connected to email account: ${email}`);
+        addBackupHistoryEntry('Email Sync', 'Success');
+    }
+
+    function sendAllDataBackup() {
+        const email = document.getElementById('emailjs-email').value;
+        if (!email) {
+            alert('Please enter an email address first.');
+            return;
+        }
+
+        // Collecting all data
+        const data = {
+            assetRegister: assetRegister,
+            maintenanceLogs: maintenanceLogs,
+            inventory: inventory,
+            reorderHistory: reorderHistory,
+            lowStockHistory: lowStockHistory
+        };
+
+        // Prepare EmailJS params
+        const templateParams = {
+            to_email: email,
+            backup_data: JSON.stringify(data, null, 2)
+        };
+
+        // Send using EmailJS
+        emailjs.send('service_5xy9aj8', 'template_qmoqq2d', templateParams)
+            .then((response) => {
+                console.log('SUCCESS!', response.status, response.text);
+                alert("All data backup sent to " + email);
+                addToBackupLog(`All data sent to: ${email}`);
+                addBackupHistoryEntry('Email Backup', 'Success');
+            }, (error) => {
+                console.error('FAILED...', error);
+                alert("Failed to send backup. Check console for details.");
+                addBackupHistoryEntry('Email Backup', 'Failed');
+            });
+    }
+
+    function toggleAutoBackup() {
+        autoBackupEnabled = document.getElementById('auto-backup-toggle').checked;
+        const statusText = autoBackupEnabled ? 'enabled' : 'disabled';
+        addToBackupLog(`Auto backup ${statusText}`);
+        addBackupHistoryEntry('Auto Backup', statusText.charAt(0).toUpperCase() + statusText.slice(1));
+        alert(`Auto backup ${statusText} successfully!`);
+        
+        // Update the automatic backup timer
+        setupAutoBackupTimer();
+    }
+
+    function addToBackupLog(activity) {
+        const timestamp = new Date().toLocaleString();
+        const logElement = document.getElementById('backup-log');
+        const logEntry = document.createElement('div');
+        logEntry.className = 'mb-2 p-2 bg-gray-100 rounded';
+        logEntry.innerHTML = `<strong>${timestamp}</strong>: ${activity}`;
+        logElement.insertBefore(logEntry, logElement.firstChild);
+    }
+
+    function addBackupHistoryEntry(type, status) {
+        const entry = {
+            timestamp: new Date().toLocaleString(),
+            type: type,
+            status: status
+        };
+        
+        backupHistory.unshift(entry);
+        localStorage.setItem('backupHistory', JSON.stringify(backupHistory));
+        loadBackupHistory();
+    }
+
+    function loadBackupLog() {
+        const logElement = document.getElementById('backup-log');
+        logElement.innerHTML = '<p class="text-gray-600">No backup activity yet. Create a backup to see recent activity.</p>';
+    }
+
+    function loadBackupHistory() {
+        const tbody = document.getElementById('backup-history-body');
+        tbody.innerHTML = '';
+        
+        if (backupHistory.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center text-gray-500">No backup history available</td></tr>';
+            return;
+        }
+        
+        backupHistory.slice(0, 10).forEach(entry => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${entry.timestamp}</td>
+                <td>${entry.type}</td>
+                <td>${entry.status}</td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // Initialize the application
+    window.onload = () => { 
+        renderLogs(); 
+        renderRegister(); 
+        renderInventory(); 
+        populateMaterialDropdown();
+        calculateMTTRMTBF();
+        updateNotificationBadge();
+        checkLowStockItems();
+        checkForNotifications(); // Check for initial notifications
+        
+        // Setup backup auto timer on load
+        setupAutoBackupTimer();
+    };
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"e3c1c9af36de41759418005494a48906","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
